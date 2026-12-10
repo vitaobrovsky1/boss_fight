@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Bossfight Hra</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            background: radial-gradient(circle at top, #231942 0%, #0d0b14 100%);
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 720px;
+            max-width: 96vw;
+            height: 480px;
+            max-height: 92vh;
+            background: linear-gradient(180deg, #1e1b2e 0%, #12101c 100%);
+            border: 4px solid #ffd166;
+            box-shadow: 0 0 25px rgba(255, 209, 102, 0.35), inset 0 0 20px rgba(0, 0, 0, 0.7);
+            position: relative;
+            image-rendering: pixelated;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+            border-radius: 6px;
+        }
+
+        h2 {
+            font-size: 20px;
+            color: #ffd166;
+            text-shadow: 3px 3px 0px #7209b7;
+            margin: 8px 0 14px 0;
+        }
+
+        p {
+            font-size: 12px;
+            line-height: 1.8;
+            color: #f1faee;
+            margin: 8px 0;
+        }
+
+        button {
+            font-family: 'Press Start 2P', monospace;
+            background: linear-gradient(180deg, #5e60ce 0%, #3a0ca3 100%);
+            color: #fff;
+            border: 3px solid #fff;
+            padding: 12px 18px;
+            margin: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            text-shadow: 2px 2px 0 #000;
+            box-shadow: 0 4px 0 #1d064f;
+            transition: transform 0.08s ease, filter 0.15s ease;
+        }
+
+        button:hover {
+            filter: brightness(1.2);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #1d064f;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .active {
+            display: flex;
+            animation: fadeIn 0.25s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .char-cards {
+            display: flex;
+            gap: 14px;
+            margin: 12px 0;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .char-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid #6930c3;
+            border-radius: 6px;
+            padding: 10px;
+            width: 185px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .char-card canvas {
+            width: 64px;
+            height: 64px;
+            border: none;
+            background: transparent;
+            margin-bottom: 6px;
+        }
+
+        .char-name {
+            font-size: 11px;
+            color: #4cc9f0;
+            margin-bottom: 4px;
+        }
+
+        .char-info {
+            font-size: 10px;
+            color: #ffd166;
+            margin-bottom: 6px;
+        }
+
+        /* HUD nahoře */
+        #hud {
+            width: 100%;
+            max-width: 620px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.55);
+            border: 2px solid #4cc9f0;
+            padding: 8px 14px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .hud-item span {
+            color: #ffd166;
+        }
+
+        canvas#gameCanvas {
+            background-color: #1a1a2e;
+            border: 3px solid #4cc9f0;
+            border-radius: 4px;
+            image-rendering: pixelated;
+            max-width: 100%;
+            height: auto;
+        }
+
+        #mobile-controls {
+            display: none;
+            margin-top: 10px;
+            gap: 14px;
+        }
+
+        #mobile-controls button {
+            padding: 14px 24px;
+            font-size: 14px;
+            background: linear-gradient(180deg, #ff006e 0%, #b5179e 100%);
+        }
+
+        #level-list {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin: 14px 0;
+        }
+
+        #level-list button {
+            margin: 0;
+            padding: 12px 16px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 1. OBRAZOVKA: Výběr zařízení -->
+    <div id="screen-device" class="screen active">
+        <h2>Na čem hraješ?</h2>
+        <p style="color: #90e0ef;">Vyber své ovládání</p>
+        <div style="display: flex; gap: 16px; margin-top: 12px;">
+            <button onclick="setDevice('pc')">💻 Počítač</button>
+            <button onclick="setDevice('mobile')">📱 Mobil</button>
+        </div>
+    </div>
+
+    <!-- 2. OBRAZOVKA: Tutoriál -->
+    <div id="screen-tutorial" class="screen">
+        <h2>Tutoriál</h2>
+        <p style="font-size: 12px; line-height: 1.9; margin: 16px 0; max-width: 560px;">
+            Vítej v pixelové bossfight hře!<br>
+            Poraz bosse v <span style="color:#ffd166;">15 levelech</span>.<br>
+            Zaráběj <span style="color:#ffd166;">coiny</span> a kupuj lepší postavy.<br>
+            Útoč klávesou <span style="color:#4cc9f0;">MEZERNÍK</span> nebo <span style="color:#4cc9f0;">ŠIPKOU NAHORU</span><br>
+            (na mobilu tlačítkem Útok)!
+        </p>
+        <button onclick="showMenu()">▶ Hrát</button>
+    </div>
+
+    <!-- 3. OBRAZOVKA: Hlavní menu / Výběr postav -->
+    <div id="screen-menu" class="screen">
+        <h2>Výběr postavy</h2>
+        <p style="font-size: 13px;">Coiny: <span id="menu-coins" style="color: #ffd166;">0</span> | Aktivní: <span id="menu-active" style="color: #4cc9f0;">Fighter</span></p>
+
+        <div class="char-cards">
+            <div class="char-card">
+                <canvas id="icon-fighter" width="32" height="32"></canvas>
+                <div class="char-name">Fighter</div>
+                <div class="char-info">Zdarma | Útok 10</div>
+                <button onclick="selectCharacter('fighter')" style="padding: 8px 12px; font-size: 10px;">Zvolit</button>
+            </div>
+
+            <div class="char-card">
+                <canvas id="icon-rvac" width="32" height="32"></canvas>
+                <div class="char-name" style="color: #ffd166;">Rváč v midu</div>
+                <div class="char-info">20 coinů | Útok 22</div>
+                <button id="btn-rvac" onclick="buyCharacter('rvac', 20)" style="padding: 8px 12px; font-size: 10px;">Koupit</button>
+            </div>
+
+            <div class="char-card">
+                <canvas id="icon-boss" width="32" height="32"></canvas>
+                <div class="char-name" style="color: #ff4d6d;">Boss</div>
+                <div class="char-info">100 coinů | Útok 40</div>
+                <button id="btn-boss" onclick="buyCharacter('boss', 100)" style="padding: 8px 12px; font-size: 10px;">Koupit</button>
+            </div>
+        </div>
+
+        <button onclick="startLevelSelect()">⚔ Vybrat Level (1-15)</button>
+    </div>
+
+    <!-- 4. OBRAZOVKA: Výběr levelu -->
+    <div id="screen-levels" class="screen">
+        <h2>Vyber Level</h2>
+        <div id="level-list"></div>
+        <button onclick="backToMenu()">⬅ Zpět</button>
+    </div>
+
+    <!-- 5. OBRAZOVKA: Samotná hra -->
+    <div id="screen-game" class="screen">
+        <div id="hud">
+            <div class="hud-item">❤️ Životy: <span id="hud-lives">3</span></div>
+            <div class="hud-item">🪙 Coiny: <span id="hud-coins">0</span></div>
+            <div class="hud-item">⚔ Level: <span id="hud-level">1</span>/15</div>
+        </div>
+        <canvas id="gameCanvas" width="620" height="270"></canvas>
+        <div id="mobile-controls">
+            <button onclick="playerAttack()">⚔ Útok</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let isMobile = false;
+    let coins = 0;
+    let lives = 3;
+    let currentLevel = 1;
+    let unlockedRvac = false;
+    let unlockedBoss = false;
+    let selectedChar = 'fighter';
+
+    let canvas, ctx;
+    let gameInterval;
+    let player, boss;
+    let particles = [];
+    let floatingTexts = [];
+    let animFrame = 0;
+    let bossAttackCooldown = 0;
+
+    const levelThemes = [
+        { sky: '#1d2d44', ground: '#3e5c76', accent: '#748cab' },
+        { sky: '#2b193d', ground: '#5c2a9d', accent: '#ff5d8f' },
+        { sky: '#1b4332', ground: '#2d6a4f', accent: '#95d5b2' },
+        { sky: '#370617', ground: '#6a040f', accent: '#f48c06' },
+        { sky: '#03045e', ground: '#0077b6', accent: '#90e0ef' }
+    ];
+
+    function switchScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function setDevice(type) {
+        isMobile = (type === 'mobile');
+        document.getElementById('mobile-controls').style.display = isMobile ? 'flex' : 'none';
+        switchScreen('screen-tutorial');
+    }
+
+    function showMenu() {
+        updateMenu();
+        switchScreen('screen-menu');
+        drawCharacterIcons();
+    }
+
+    function getCharDisplayName(char) {
+        if (char === 'fighter') return 'Fighter';
+        if (char === 'rvac') return 'Rváč v midu';
+        if (char === 'boss') return 'Boss';
+        return char;
+    }
+
+    function updateMenu() {
+        document.getElementById('menu-coins').innerText = coins;
+        document.getElementById('menu-active').innerText = getCharDisplayName(selectedChar);
+        if (unlockedRvac) {
+            document.getElementById('btn-rvac').innerText = selectedChar === 'rvac' ? "Zvoleno" : "Zvolit";
+        }
+        if (unlockedBoss) {
+            document.getElementById('btn-boss').innerText = selectedChar === 'boss' ? "Zvoleno" : "Zvolit";
+        }
+    }
+
+    function buyCharacter(char, cost) {
+        if (char === 'rvac') {
+            if (unlockedRvac) {
+                selectedChar = 'rvac';
+            } else if (coins >= cost) {
+                coins -= cost;
+                unlockedRvac = true;
+                selectedChar = 'rvac';
+                spawnConfettiEffect();
+            } else {
+                alert("Nemáš dost coinů! Potřebuješ " + cost + " coinů.");
+            }
+        } else if (char === 'boss') {
+            if (unlockedBoss) {
+                selectedChar = 'boss';
+            } else if (coins >= cost) {
+                coins -= cost;
+                unlockedBoss = true;
+                selectedChar = 'boss';
+            } else {
+                alert("Nemáš dost coinů! Potřebuješ " + cost + " coinů.");
+            }
+        }
+        updateMenu();
+    }
+
+    function selectCharacter(char) {
+        selectedChar = char;
+        updateMenu();
+    }
+
+    function spawnConfettiEffect() {
+        // Jemný vizuální efekt v menu by vyžadoval canvas, v alertu necháme čistý text
+    }
+
+    function drawSpriteToCanvas(targetCanvas, type, isBoss = false) {
+        const c = targetCanvas.getContext('2d');
+        c.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+        // Stín
+        c.fillStyle = 'rgba(0,0,0,0.4)';
+        c.fillRect(6, 26, 20, 4);
+
+        if (isBoss) {
+            // Boss s rohy a korunkou
+            c.fillStyle = '#ff2a55';
+            c.fillRect(6, 8, 20, 18);
+            c.fillStyle = '#ffd166';
+            c.fillRect(7, 4, 4, 4);
+            c.fillRect(21, 4, 4, 4);
+            c.fillRect(14, 5, 4, 3);
+            // Oči
+            c.fillStyle = '#fff';
+            c.fillRect(9, 13, 4, 4);
+            c.fillRect(19, 13, 4, 4);
+            c.fillStyle = '#000';
+            c.fillRect(11, 14, 2, 2);
+            c.fillRect(20, 14, 2, 2);
+            return;
+        }
+
+        if (type === 'fighter') {
+            c.fillStyle = '#00b4d8';
+            c.fillRect(7, 8, 18, 18);
+            c.fillStyle = '#90e0ef';
+            c.fillRect(9, 6, 14, 4);
+            // Oči
+            c.fillStyle = '#fff';
+            c.fillRect(10, 13, 4, 4);
+            c.fillRect(18, 13, 4, 4);
+            c.fillStyle = '#023e8a';
+            c.fillRect(12, 14, 2, 2);
+            c.fillRect(20, 14, 2, 2);
+            // Meč
+            c.fillStyle = '#ffd166';
+            c.fillRect(26, 10, 3, 12);
+        } else if (type === 'rvac') {
+            c.fillStyle = '#ffb703';
+            c.fillRect(6, 7, 20, 19);
+            c.fillStyle = '#fb8500';
+            c.fillRect(6, 7, 20, 5);
+            // Oči
+            c.fillStyle = '#fff';
+            c.fillRect(9, 14, 4, 4);
+            c.fillRect(19, 14, 4, 4);
+            c.fillStyle = '#000';
+            c.fillRect(11, 15, 2, 2);
+            c.fillRect(20, 15, 2, 2);
+            // Rukavice
+            c.fillStyle = '#e63946';
+            c.fillRect(25, 16, 5, 5);
+        } else if (type === 'boss') {
+            c.fillStyle = '#c77dff';
+            c.fillRect(6, 6, 20, 20);
+            c.fillStyle = '#ffd166';
+            c.fillRect(8, 2, 16, 4);
+            c.fillStyle = '#fff';
+            c.fillRect(9, 13, 4, 4);
+            c.fillRect(19, 13, 4, 4);
+            c.fillStyle = '#ff006e';
+            c.fillRect(10, 14, 2, 2);
+            c.fillRect(20, 14, 2, 2);
+        }
+    }
+
+    function drawCharacterIcons() {
+        drawSpriteToCanvas(document.getElementById('icon-fighter'), 'fighter', false);
+        drawSpriteToCanvas(document.getElementById('icon-rvac'), 'rvac', false);
+        drawSpriteToCanvas(document.getElementById('icon-boss'), 'boss', false);
+    }
+
+    function startLevelSelect() {
+        const list = document.getElementById('level-list');
+        list.innerHTML = '';
+        for (let i = 1; i <= 15; i++) {
+            let btn = document.createElement('button');
+            btn.innerText = 'L' + i;
+            btn.onclick = () => startBattle(i);
+            list.appendChild(btn);
+        }
+        switchScreen('screen-levels');
+    }
+
+    function backToMenu() {
+        showMenu();
+    }
+
+    function startBattle(level) {
+        currentLevel = level;
+        lives = 3;
+        particles = [];
+        floatingTexts = [];
+        bossAttackCooldown = 60;
+        switchScreen('screen-game');
+
+        canvas = document.getElementById('gameCanvas');
+        ctx = canvas.getContext('2d');
+
+        const maxBossHp = 50 + (level * 15);
+        player = {
+            baseX: 90,
+            x: 90,
+            y: 165,
+            width: 44,
+            height: 44,
+            lungeTimer: 0,
+            hitFlash: 0
+        };
+
+        boss = {
+            baseX: 460,
+            x: 460,
+            y: 145,
+            width: 64,
+            height: 64,
+            hp: maxBossHp,
+            maxHp: maxBossHp,
+            lungeTimer: 0,
+            hitFlash: 0
+        };
+
+        updateHud();
+
+        if (gameInterval) clearInterval(gameInterval);
+        gameInterval = setInterval(updateGame, 1000 / 60);
+
+        window.onkeydown = (e) => {
+            if (document.getElementById('screen-game').classList.contains('active')) {
+                if (e.code === 'Space' || e.code === 'ArrowUp') {
+                    e.preventDefault();
+                    playerAttack();
+                }
+            }
+        };
+    }
+
+    function updateHud() {
+        document.getElementById('hud-lives').innerText = lives;
+        document.getElementById('hud-coins').innerText = coins;
+        document.getElementById('hud-level').innerText = currentLevel;
+    }
+
+    function spawnParticles(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 7,
+                vy: (Math.random() - 0.8) * 6,
+                size: Math.floor(Math.random() * 6) + 4,
+                color: color,
+                life: 25 + Math.floor(Math.random() * 15)
+            });
+        }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+        floatingTexts.push({
+            x: x,
+            y: y,
+            text: text,
+            color: color,
+            life: 40
+        });
+    }
+
+    function playerAttack() {
+        if (!boss || boss.hp <= 0) return;
+
+        let damage = selectedChar === 'fighter' ? 12 : (selectedChar === 'rvac' ? 24 : 42);
+        boss.hp = Math.max(0, boss.hp - damage);
+        boss.hitFlash = 8;
+        player.lungeTimer = 10;
+
+        const hitColors = selectedChar === 'fighter' ? ['#4cc9f0', '#ffd166', '#fff'] :
+                        selectedChar === 'rvac' ? ['#ffb703', '#ff006e', '#fff'] :
+                        ['#c77dff', '#ff4d6d', '#ffd166'];
+
+        spawnParticles(boss.x + boss.width / 2, boss.y + boss.height / 2, hitColors[animFrame % hitColors.length], 14);
+        spawnFloatingText(boss.x + 10, boss.y - 8, '-' + damage, '#ffd166');
+
+        if (boss.hp <= 0) {
+            spawnParticles(boss.x + boss.width / 2, boss.y + boss.height / 2, '#ff2a55', 30);
+            setTimeout(() => winBattle(), 350);
+        }
+    }
+
+    function drawBackground() {
+        const theme = levelThemes[(currentLevel - 1) % levelThemes.length];
+
+        // Obloha
+        ctx.fillStyle = theme.sky;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Dekorativní pixely / hvězdy v pozadí
+        ctx.fillStyle = theme.accent;
+        for (let i = 0; i < 14; i++) {
+            const sx = ((i * 53) + Math.floor(animFrame * 0.2)) % canvas.width;
+            const sy = 20 + ((i * 29) % 120);
+            const blink = Math.sin(animFrame * 0.08 + i) > 0;
+            if (blink) {
+                ctx.fillRect(sx, sy, 4, 4);
+            }
+        }
+
+        // Podlaha
+        ctx.fillStyle = theme.ground;
+        ctx.fillRect(0, 210, canvas.width, 60);
+
+        // Horní okraj podlahy
+        ctx.fillStyle = theme.accent;
+        ctx.fillRect(0, 210, canvas.width, 6);
+
+        // Dlaždice na podlaze
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        for (let x = 0; x < canvas.width; x += 40) {
+            ctx.fillRect(x + 4, 224, 28, 8);
+        }
+    }
+
+    function drawAnimatedPlayer() {
+        const bob = Math.sin(animFrame * 0.14) * 4;
+        const px = player.x;
+        const py = player.y + bob;
+
+        // Stín na zemi
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(px + 4, 216, player.width - 8, 8);
+
+        let bodyColor = '#00b4d8';
+        let accentColor = '#90e0ef';
+        if (selectedChar === 'rvac') {
+            bodyColor = '#ffb703';
+            accentColor = '#fb8500';
+        } else if (selectedChar === 'boss') {
+            bodyColor = '#c77dff';
+            accentColor = '#ffd166';
+        }
+
+        if (player.hitFlash > 0) {
+            bodyColor = '#ffffff';
+        }
+
+        // Tělo
+        ctx.fillStyle = bodyColor;
+        ctx.fillRect(px + 4, py + 6, player.width - 8, player.height - 8);
+
+        // Čepice / koruna / helma
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(px + 6, py, player.width - 12, 8);
+
+        // Oči
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(px + 12, py + 15, 7, 7);
+        ctx.fillRect(px + 25, py + 15, 7, 7);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(px + 15, py + 17, 3, 3);
+        ctx.fillRect(px + 28, py + 17, 3, 3);
+
+        // Zbraň / útočný efekt
+        if (player.lungeTimer > 0) {
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(px + player.width, py + 12, 24, 8);
+            ctx.strokeStyle = '#4cc9f0';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(px + player.width + 6, py + 4, 18, 28);
+        } else {
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(px + player.width - 2, py + 14, 5, 16);
+        }
+    }
+
+    function drawAnimatedBoss() {
+        const bob = Math.cos(animFrame * 0.11) * 5;
+        const bx = boss.x;
+        const by = boss.y + bob;
+
+        // Stín
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(bx + 6, 216, boss.width - 12, 10);
+
+        let mainColor = currentLevel % 2 === 0 ? '#ff006e' : '#ff2a55';
+        if (boss.hitFlash > 0) {
+            mainColor = '#ffffff';
+        }
+
+        // Rohy / koruna bosse
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(bx + 6, by - 10, 10, 10);
+        ctx.fillRect(bx + boss.width - 16, by - 10, 10, 10);
+        ctx.fillRect(bx + boss.width / 2 - 5, by - 8, 10, 8);
+
+        // Tělo bosse
+        ctx.fillStyle = mainColor;
+        ctx.fillRect(bx + 4, by, boss.width - 8, boss.height - 4);
+
+        // Naštvané oči
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(bx + 12, by + 18, 11, 10);
+        ctx.fillRect(bx + boss.width - 23, by + 18, 11, 10);
+
+        ctx.fillStyle = '#000';
+        ctx.fillRect(bx + 15, by + 21, 5, 5);
+        ctx.fillRect(bx + boss.width - 20, by + 21, 5, 5);
+
+        // HP bar bosse nahoře na plátně
+        const barW = 220;
+        const barH = 16;
+        const barX = (canvas.width - barW) / 2;
+        const barY = 14;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(barX - 3, barY - 3, barW + 6, barH + 6);
+
+        ctx.fillStyle = '#333';
+        ctx.fillRect(barX, barY, barW, barH);
+
+        const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+        ctx.fillStyle = hpRatio > 0.4 ? '#06d6a0' : (hpRatio > 0.2 ? '#ffd166' : '#ef476f');
+        ctx.fillRect(barX, barY, barW * hpRatio, barH);
+
+        ctx.fillStyle = '#fff';
+        ctx.font = '10px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`BOSS HP: ${boss.hp}/${boss.maxHp}`, canvas.width / 2, barY + 12);
+        ctx.textAlign = 'left';
+    }
+
+    function updateParticlesAndTexts() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.25;
+            p.life--;
+
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const ft = floatingTexts[i];
+            ft.y -= 1.2;
+            ft.life--;
+
+            ctx.fillStyle = ft.color;
+            ctx.font = '12px "Press Start 2P", monospace';
+            ctx.fillText(ft.text, ft.x, ft.y);
+
+            if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+    }
+
+    function updateGame() {
+        animFrame++;
+        drawBackground();
+
+        // Výpad hráče a návrat
+        if (player.lungeTimer > 0) {
+            player.lungeTimer--;
+            player.x = player.baseX + Math.sin((player.lungeTimer / 10) * Math.PI) * 90;
+        } else {
+            player.x += (player.baseX - player.x) * 0.25;
+        }
+        if (player.hitFlash > 0) player.hitFlash--;
+
+        // Výpad bosse a návrat
+        if (boss.lungeTimer > 0) {
+            boss.lungeTimer--;
+            boss.x = boss.baseX - Math.sin((boss.lungeTimer / 14) * Math.PI) * 90;
+        } else {
+            boss.x += (boss.baseX - boss.x) * 0.25;
+        }
+        if (boss.hitFlash > 0) boss.hitFlash--;
+
+        drawAnimatedPlayer();
+        drawAnimatedBoss();
+        updateParticlesAndTexts();
+
+        // Útok bosse
+        bossAttackCooldown--;
+        if (bossAttackCooldown <= 0 && boss.hp > 0) {
+            bossAttackCooldown = Math.max(55, 115 - currentLevel * 3);
+            if (Math.random() < 0.65) {
+                lives--;
+                player.hitFlash = 10;
+                boss.lungeTimer = 14;
+                updateHud();
+                spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff006e', 14);
+                spawnFloatingText(player.x, player.y - 10, '-1 ❤️', '#ff4d6d');
+
+                if (lives <= 0) {
+                    clearInterval(gameInterval);
+                    setTimeout(() => {
+                        alert("Prohrál jsi! Zkus to znovu.");
+                        showMenu();
+                    }, 300);
+                }
+            }
+        }
+    }
+
+    function winBattle() {
+        clearInterval(gameInterval);
+        const reward = 10 + (currentLevel * 2);
+        coins += reward;
+        updateHud();
+        alert(`🎉 Vyhrál jsi level ${currentLevel}! Získal jsi ${reward} coinů.`);
+        showMenu();
+    }
+</script>
+
+</body>
+</html>
